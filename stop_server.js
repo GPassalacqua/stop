@@ -1,0 +1,147 @@
+/* stop_server.js - Logica multilingua Nome, Cosa, Citta (Stop!) */
+const partiteStop = new Map();
+const LETTERE = "ABCDEFGILMNOPRSTUVZ";
+const CATEGORIE = new Array("Nomi", "Cose", "Citta", "Animali", "Mestieri");
+
+function estraiLettera() {
+  return LETTERE.charAt(Math.floor(Math.random() * LETTERE.length));
+}
+
+const DIZIONARIO_BOT = {
+  A: { Nomi: ["Andrea", "Anna"], Cose: ["Anello", "Armadio"], Citta: ["Ancona", "Atene"], Animali: ["Aquila", "Ape"], Mestieri: ["Artista", "Avvocato"] },
+  B: { Nomi: ["Bruno", "Beatrice"], Cose: ["Barca", "Bottiglia"], Citta: ["Bologna", "Berlino"], Animali: ["Balena", "Bufalo"], Mestieri: ["Barbiere", "Banchiere"] },
+  C: { Nomi: ["Carlo", "Chiara"], Cose: ["Casa", "Coltello"], Citta: ["Catania", "Cairo"], Animali: ["Cane", "Cavallo"], Mestieri: ["Cuoco", "Cantante"] },
+  D: { Nomi: ["Davide", "Diana"], Cose: ["Dado", "Divano"], Citta: ["Dublino", "Dresda"], Animali: ["Delfino", "Dromedario"], Mestieri: ["Dentista", "Dottore"] },
+  E: { Nomi: ["Elena", "Enzo"], Cose: ["Elica", "Erba"], Citta: ["Empoli", "Edimburgo"], Animali: ["Elefante", "Riccio"], Mestieri: ["Elettricista", "Editore"] },
+  F: { Nomi: ["Fabio", "Francesca"], Cose: ["Forchetta", "Finestra"], Citta: ["Firenze", "Francoforte"], Animali: ["Farfalla", "Foca"], Mestieri: ["Fabbro", "Farmacista"] },
+  G: { Nomi: ["Gianni", "Giulia"], Cose: ["Gomma", "Giornale"], Citta: ["Genova", "Ginevra"], Animali: ["Gatto", "Giraffa"], Mestieri: ["Giardiniere", "Giornalista"] },
+  I: { Nomi: ["Ivan", "Irene"], Cose: ["Imbuto", "Isola"], Citta: ["Imola", "Istanbul"], Animali: ["Istrice", "Iguana"], Mestieri: ["Idraulico", "Ingegnere"] },
+  L: { Nomi: ["Luca", "Laura"], Cose: ["Libro", "Lampada"], Citta: ["Livorno", "Londra"], Animali: ["Leone", "Lupo"], Mestieri: ["Libraio", "Logopedista"] },
+  M: { Nomi: ["Marco", "Maria"], Cose: ["Mela", "Martello"], Citta: ["Milano", "Madrid"], Animali: ["Mucca", "Merlo"], Mestieri: ["Medico", "Muratore"] },
+  N: { Nomi: ["Nicola", "Nadia"], Cose: ["Nave", "Nastro"], Citta: ["Napoli", "Nizza"], Animali: ["Nutria", "Usignolo"], Mestieri: ["Notaio", "Navigatore"] },
+  O: { Nomi: ["Omar", "Olga"], Cose: ["Orologio", "Ombrello"], Citta: ["Olbia", "Oslo"], Animali: ["Orso", "Oca"], Mestieri: ["Orafo", "Ottico"] },
+  P: { Nomi: ["Paolo", "Paola"], Cose: ["Palla", "Porta"], Citta: ["Palermo", "Parigi"], Animali: ["Pecora", "Pappagallo"], Mestieri: ["Pittore", "Panettiere"] },
+  R: { Nomi: ["Roberto", "Rosa"], Cose: ["Ruota", "Righello"], Citta: ["Roma", "Rotterdam"], Animali: ["Rana", "Rondine"], Mestieri: ["Regista", "Ricercatore"] },
+  S: { Nomi: ["Stefano", "Sara"], Cose: ["Sedia", "Specchio"], Citta: ["Siracusa", "Stoccolma"], Animali: ["Serpente", "Scoiattolo"], Mestieri: ["Sarto", "Scrittore"] },
+  T: { Nomi: ["Tommaso", "Teresa"], Cose: ["Tavolo", "Tazza"], Citta: ["Torino", "Tokyo"], Animali: ["Tigre", "Tartaruga"], Mestieri: ["Tipografo", "Tassista"] },
+  U: { Nomi: ["Ugo", "Ursula"], Cose: ["Uovo", "Uncino"], Citta: ["Udine", "Utrecht"], Animali: ["Upupa", "Orso"], Mestieri: ["Ufficiale", "Urbanista"] },
+  V: { Nomi: ["Valerio", "Valeria"], Cose: ["Vaso", "Valigia"], Citta: ["Venezia", "Vienna"], Animali: ["Volpe", "Vipera"], Mestieri: ["Veterinario", "Vigile"] },
+  Z: { Nomi: ["Zeno", "Zoe"], Cose: ["Zaino", "Zappa"], Citta: ["Zurigo", "Zagabria"], Animali: ["Zebra", "Zanzara"], Mestieri: ["Zoologo", "Zampognaro"] }
+};
+
+function creaRisposteBot(lettera, indiceBot) {
+  const voci = DIZIONARIO_BOT[lettera] || DIZIONARIO_BOT.A;
+  const idx = indiceBot % 2;
+  return {
+    Nomi: voci.Nomi[idx],
+    Cose: voci.Cose[idx],
+    Citta: voci.Citta[idx],
+    Animali: voci.Animali[idx],
+    Mestieri: voci.Mestieri[idx]
+  };
+}
+
+function calcolaPunteggi(partita) {
+  const mappaParole = {};
+  partita.risposte.forEach((risp) => {
+    CATEGORIE.forEach((cat) => {
+      const val = (risp[cat] || "").trim().toUpperCase();
+      if (val.startsWith(partita.lettera) && val.length >= 2) {
+        const chiave = cat + "_" + val;
+        mappaParole[chiave] = (mappaParole[chiave] || 0) + 1;
+      }
+    });
+  });
+
+  const classifica = [];
+  partita.risposte.forEach((risp, playerId) => {
+    let punti = 0;
+    CATEGORIE.forEach((cat) => {
+      const val = (risp[cat] || "").trim().toUpperCase();
+      if (val.startsWith(partita.lettera) && val.length >= 2) {
+        const occorrenze = mappaParole[cat + "_" + val] || 1;
+        punti += occorrenze > 1 ? 5 : 10;
+      }
+    });
+    classifica.push({ id: playerId, nome: risp.nome, punti, dettagli: risp });
+  });
+
+  classifica.sort((a, b) => b.punti - a.punti);
+  return classifica;
+}
+
+function avviaChiusuraRoundStop(io, stanza, partita) {
+  if (!partita.attiva || partita.inChiusura) return;
+  partita.inChiusura = true;
+  if (partita.timer) clearInterval(partita.timer);
+
+  io.to(stanza).emit("stop_richiedi_tutte_risposte");
+
+  setTimeout(() => {
+    partita.attiva = false;
+    const classifica = calcolaPunteggi(partita);
+    io.to(stanza).emit("stop_risultati", {
+      lettera: partita.lettera,
+      classifica
+    });
+    io.to(stanza).emit("avviso_stanza", "STOP! Round terminato per la lettera " + partita.lettera + "!");
+  }, 1500);
+}
+
+function registraEventiStop(io, socket, utentiConnessi) {
+  socket.on("stop_avvia", ({ conBot }) => {
+    const u = utentiConnessi.get(socket.id);
+    if (!u) return;
+    const vecchia = partiteStop.get(u.stanza);
+    if (vecchia && vecchia.timer) clearInterval(vecchia.timer);
+
+    const lettera = estraiLettera();
+    const partita = {
+      attiva: true,
+      inChiusura: false,
+      lettera,
+      secondi: 60,
+      risposte: new Map(),
+      timer: null
+    };
+
+    if (conBot) {
+      partita.risposte.set("bot_1", Object.assign({ nome: "Marco_Bot" }, creaRisposteBot(lettera, 0)));
+      partita.risposte.set("bot_2", Object.assign({ nome: "Elena_Bot" }, creaRisposteBot(lettera, 1)));
+    }
+
+    partiteStop.set(u.stanza, partita);
+    io.to(u.stanza).emit("stop_iniziato", { lettera, secondi: 60, categorie: CATEGORIE });
+
+    partita.timer = setInterval(() => {
+      partita.secondi--;
+      if (partita.secondi <= 0) {
+        avviaChiusuraRoundStop(io, u.stanza, partita);
+      } else {
+        io.to(u.stanza).emit("stop_tick", partita.secondi);
+      }
+    }, 1000);
+  });
+
+  socket.on("stop_invia_risposte", (dati) => {
+    const u = utentiConnessi.get(socket.id);
+    const partita = u ? partiteStop.get(u.stanza) : null;
+    if (!partita || !partita.attiva) return;
+
+    partita.risposte.set(socket.id, Object.assign({ nome: u.nome }, dati));
+    avviaChiusuraRoundStop(io, u.stanza, partita);
+  });
+
+  socket.on("stop_consegna_finale", (dati) => {
+    const u = utentiConnessi.get(socket.id);
+    const partita = u ? partiteStop.get(u.stanza) : null;
+    if (!partita || !partita.attiva) return;
+
+    if (!partita.risposte.has(socket.id)) {
+      partita.risposte.set(socket.id, Object.assign({ nome: u.nome }, dati));
+    }
+  });
+}
+
+module.exports = { registraEventiStop };
+
