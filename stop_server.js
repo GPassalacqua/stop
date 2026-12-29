@@ -1,10 +1,13 @@
-/* stop_server.js - Logica multilingua Nome, Cosa, Citta (Stop!) */
+/* stop_server.js - Logica multilingua Nome, Cosa, Citta (Stop!) a 5 Round Automatici */
 const partiteStop = new Map();
 const LETTERE = "ABCDEFGILMNOPRSTUVZ";
 const CATEGORIE = new Array("Nomi", "Cose", "Citta", "Animali", "Mestieri");
+const TOTALE_ROUND = 5;
 
-function estraiLettera() {
-  return LETTERE.charAt(Math.floor(Math.random() * LETTERE.length));
+function estraiLetteraNuova(usate) {
+  const disponibili = LETTERE.split("").filter((l) => !usate.includes(l));
+  const pool = disponibili.length > 0 ? disponibili : LETTERE.split("");
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 const DIZIONARIO_BOT = {
@@ -63,11 +66,50 @@ function calcolaPunteggi(partita) {
         punti += occorrenze > 1 ? 5 : 10;
       }
     });
-    classifica.push({ id: playerId, nome: risp.nome, punti, dettagli: risp });
+    const precTot = partita.totali.get(risp.nome) || 0;
+    const nuovoTot = precTot + punti;
+    partita.totali.set(risp.nome, nuovoTot);
+    classifica.push({ id: playerId, nome: risp.nome, punti, totale: nuovoTot, dettagli: risp });
   });
 
-  classifica.sort((a, b) => b.punti - a.punti);
+  classifica.sort((a, b) => b.totale - a.totale || b.punti - a.punti);
   return classifica;
+}
+
+function lanciaProssimoRoundStop(io, stanza, partita) {
+  if (partita.timer) clearInterval(partita.timer);
+  if (partita.timerPausa) clearTimeout(partita.timerPausa);
+
+  partita.roundCorrente++;
+  const lettera = estraiLetteraNuova(partita.lettereUsate);
+  partita.lettereUsate.push(lettera);
+  partita.lettera = lettera;
+  partita.secondi = 60;
+  partita.attiva = true;
+  partita.inChiusura = false;
+  partita.risposte = new Map();
+
+  if (partita.conBot) {
+    partita.risposte.set("bot_1", Object.assign({ nome: "Marco_Bot" }, creaRisposteBot(lettera, 0)));
+    partita.risposte.set("bot_2", Object.assign({ nome: "Elena_Bot" }, creaRisposteBot(lettera, 1)));
+  }
+
+  io.to(stanza).emit("stop_iniziato", {
+    lettera,
+    secondi: 60,
+    round: partita.roundCorrente,
+    totaleRound: TOTALE_ROUND,
+    categorie: CATEGORIE
+  });
+
+  partita.timer = setInterval(() => {
+    partita.secondi--;
+    if (partita.secondi <= 0) {
+      avviaChiusuraRoundStop(io, stanza, partita);
+    } else {
+      io.to(stanza).emit("stop_tick", partita.secondi);
+    }
+  }, 1000);
 }
 
 function avviaChiusuraRoundStop(io, stanza, partita) {
@@ -80,11 +122,23 @@ function avviaChiusuraRoundStop(io, stanza, partita) {
   setTimeout(() => {
     partita.attiva = false;
     const classifica = calcolaPunteggi(partita);
+    const finePartita = partita.roundCorrente >= TOTALE_ROUND;
+
     io.to(stanza).emit("stop_risultati", {
       lettera: partita.lettera,
+      round: partita.roundCorrente,
+      totaleRound: TOTALE_ROUND,
+      finePartita,
       classifica
     });
-    io.to(stanza).emit("avviso_stanza", "STOP! Round terminato per la lettera " + partita.lettera + "!");
+
+    if (!finePartita) {
+      partita.timerPausa = setTimeout(() => {
+        if (partiteStop.get(stanza) === partita) {
+          lanciaProssimoRoundStop(io, stanza, partita);
+        }
+      }, 8000);
+    }
   }, 1500);
 }
 
@@ -93,34 +147,27 @@ function registraEventiStop(io, socket, utentiConnessi) {
     const u = utentiConnessi.get(socket.id);
     if (!u) return;
     const vecchia = partiteStop.get(u.stanza);
-    if (vecchia && vecchia.timer) clearInterval(vecchia.timer);
-
-    const lettera = estraiLettera();
-    const partita = {
-      attiva: true,
-      inChiusura: false,
-      lettera,
-      secondi: 60,
-      risposte: new Map(),
-      timer: null
-    };
-
-    if (conBot) {
-      partita.risposte.set("bot_1", Object.assign({ nome: "Marco_Bot" }, creaRisposteBot(lettera, 0)));
-      partita.risposte.set("bot_2", Object.assign({ nome: "Elena_Bot" }, creaRisposteBot(lettera, 1)));
+    if (vecchia) {
+      if (vecchia.timer) clearInterval(vecchia.timer);
+      if (vecchia.timerPausa) clearTimeout(vecchia.timerPausa);
     }
 
-    partiteStop.set(u.stanza, partita);
-    io.to(u.stanza).emit("stop_iniziato", { lettera, secondi: 60, categorie: CATEGORIE });
+    const partita = {
+      attiva: false,
+      inChiusura: false,
+      conBot: Boolean(conBot),
+      roundCorrente: 0,
+      lettereUsate: new Array(),
+      totali: new Map(),
+      lettera: "",
+      secondi: 60,
+      risposte: new Map(),
+      timer: null,
+      timerPausa: null
+    };
 
-    partita.timer = setInterval(() => {
-      partita.secondi--;
-      if (partita.secondi <= 0) {
-        avviaChiusuraRoundStop(io, u.stanza, partita);
-      } else {
-        io.to(u.stanza).emit("stop_tick", partita.secondi);
-      }
-    }, 1000);
+    partiteStop.set(u.stanza, partita);
+    lanciaProssimoRoundStop(io, u.stanza, partita);
   });
 
   socket.on("stop_invia_risposte", (dati) => {
@@ -144,4 +191,3 @@ function registraEventiStop(io, socket, utentiConnessi) {
 }
 
 module.exports = { registraEventiStop };
-

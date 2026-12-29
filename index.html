@@ -55,22 +55,67 @@
     </div>
 
     <div class="sidebar-destra">
-      <div class="fascia-1-profilo">
-        <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px;">
-          <button type="button" id="btn-stop-bot" style="background:#16a34a; flex:1;" data-ui>Gioca con Bot</button>
-          <button type="button" id="btn-stop-pvp" style="background:#d97706; flex:1;" data-ui>Nuovo Round</button>
-          <button type="button" id="btn-profilo" data-ui>Profilo</button>
-          <button type="button" id="btn-tutorial" style="background:#0284c7;" onclick="apriTutorialStop()" data-ui>Tutorial</button>
+      <!-- FASE SETUP: Scompare al via del round -->
+      <div id="setup-area" style="display:flex; flex-direction:column; height:100%;">
+        <div class="fascia-1-profilo">
+          <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px;">
+            <button type="button" id="btn-stop-bot" style="background:#16a34a; flex:1;" data-ui>Gioca con Bot</button>
+            <button type="button" id="btn-stop-pvp" style="background:#d97706; flex:1;" data-ui>Nuovo Round</button>
+          </div>
+          <div style="display:flex; gap:4px; margin-bottom:6px;">
+            <button type="button" id="btn-profilo" style="flex:1;" data-ui>Profilo</button>
+            <button type="button" id="btn-tutorial" style="background:#0284c7; flex:1;" onclick="apriTutorialStop()" data-ui>Tutorial</button>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <select id="stanza" style="display:none;"></select>
+            <select id="miaLingua" style="flex:1;"></select>
+          </div>
         </div>
-        <div style="display:flex; gap:4px;">
-          <select id="stanza" style="display:none;"></select>
-          <select id="miaLingua" style="flex:1;"></select>
+
+        <div class="fascia-2-stato" style="border-bottom:1px solid #cbd5e1;">
+          <strong data-ui>Giocatori in questa stanza:</strong>
+          <div id="utenti-online" style="margin-top:4px;"></div>
+        </div>
+
+        <div class="fascia-2-stato" style="flex:1; background:#e2e8f0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong data-ui>Stanze / Tavoli Stop</strong>
+            <button type="button" id="btn-aggiorna-stanze-stop" style="padding:2px 6px; font-size:11px;">Aggiorna</button>
+          </div>
+          <div style="display:flex; gap:4px; margin-bottom:6px;">
+            <input type="text" id="input-nuova-stanza-stop" placeholder="Nome nuova stanza..." style="font-size:12px; padding:4px;">
+            <button type="button" id="btn-crea-stanza-stop" style="background:#7c3aed; white-space:nowrap;">Crea</button>
+          </div>
+          <div id="elenco-stanze-stop" style="font-size:12px;">Caricamento stanze...</div>
         </div>
       </div>
 
-      <div class="fascia-2-stato" style="flex:1; border-bottom:none;">
-        <strong data-ui>Giocatori nella Stanza:</strong>
-        <div id="utenti-online" style="margin-top:6px;"></div>
+      <!-- FASE DI GIOCO: Compare al via al posto di setup-area -->
+      <div id="game-area" style="display:none; flex-direction:column; height:100%; padding:8px; gap:8px;">
+        <div class="panel-section">
+          <h4 data-ui>Comandi Round</h4>
+          <div style="display:flex; gap:4px; margin-bottom:5px;">
+            <button type="button" id="btn-stop-rigioca-bot" style="background:#16a34a; flex:1;" data-ui>+ Round Bot</button>
+            <button type="button" id="btn-stop-rigioca-pvp" style="background:#d97706; flex:1;" data-ui>+ Round Tutti</button>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button type="button" id="btn-torna-setup-stop" style="background:#475569; flex:1;" data-ui>Setup / Stanze</button>
+            <button type="button" style="background:#0284c7;" onclick="apriTutorialStop()" data-ui>Tutorial</button>
+          </div>
+        </div>
+
+        <div class="panel-section" style="text-align:center;">
+          <h4 data-ui>Lettera &amp; Cronometro</h4>
+          <div id="anim-lettera-box" class="stop-anim-box">
+            <div id="sidebar-lettera" class="sidebar-lettera">?</div>
+            <div id="sidebar-timer" style="font-size:1.1em; font-weight:bold; color:#38bdf8; margin-top:4px;">60s</div>
+          </div>
+        </div>
+
+        <div class="panel-section" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+          <h4 data-ui>Storico Round</h4>
+          <div id="log-stop" style="flex:1; overflow-y:auto; font-size:12px; line-height:1.35; color:#e2e8f0;"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -125,7 +170,7 @@
       caricaProssimo(0);
     })();
   </script>
-  <script src="/condivisi/gioco_social.js"></script>
+
   <script src="stop_client.js"></script>
   <script src="tutorial_stop.js"></script>
 </body>
